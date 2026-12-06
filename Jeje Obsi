@@ -525,6 +525,11 @@ end
 -- FIN INTRO
 -- ============================================================
 
+-- Run the complete client initialization under xpcall. If any startup
+-- dependency fails, show the actual error instead of silently leaving only
+-- the intro visible. All UI locals remain inside this initialization scope.
+local function __ObsidianClientInitialize()
+
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -14507,3 +14512,125 @@ UIS.InputBegan:Connect(function(input, gpe)
         return
     end
 end)
+
+
+end -- __ObsidianClientInitialize
+
+local __bootDiagnosticGui, __bootDiagnosticLabel
+pcall(function()
+    local player = game:GetService("Players").LocalPlayer
+    local playerGui = player and player:WaitForChild("PlayerGui", 5)
+    if not playerGui then return end
+    __bootDiagnosticGui = Instance.new("ScreenGui")
+    __bootDiagnosticGui.Name = "ObsidianBootDiagnostic"
+    __bootDiagnosticGui.ResetOnSpawn = false
+    __bootDiagnosticGui.IgnoreGuiInset = true
+    __bootDiagnosticGui.DisplayOrder = 1000000
+    __bootDiagnosticGui.Parent = playerGui
+    __bootDiagnosticLabel = Instance.new("TextLabel")
+    __bootDiagnosticLabel.AnchorPoint = Vector2.new(0.5, 0)
+    __bootDiagnosticLabel.Position = UDim2.new(0.5, 0, 0, 12)
+    __bootDiagnosticLabel.Size = UDim2.fromOffset(250, 30)
+    __bootDiagnosticLabel.BackgroundColor3 = Color3.fromRGB(42, 14, 64)
+    __bootDiagnosticLabel.BackgroundTransparency = 0.12
+    __bootDiagnosticLabel.BorderSizePixel = 0
+    __bootDiagnosticLabel.Font = Enum.Font.GothamBold
+    __bootDiagnosticLabel.Text = "CARGANDO OBSIDIAN..."
+    __bootDiagnosticLabel.TextColor3 = Color3.fromRGB(238, 210, 255)
+    __bootDiagnosticLabel.TextSize = 12
+    __bootDiagnosticLabel.Parent = __bootDiagnosticGui
+    Instance.new("UICorner", __bootDiagnosticLabel).CornerRadius = UDim.new(0, 8)
+end)
+
+local __bootFinished = false
+task.spawn(function()
+    task.wait(20)
+    if not __bootFinished and __bootDiagnosticLabel and __bootDiagnosticLabel.Parent then
+        __bootDiagnosticLabel.Text = "OBSIDIAN SIGUE INICIANDO — ENVÍA CAPTURA"
+        warn("[OBSIDIAN] Startup has not reached completion after 20 seconds.")
+    end
+end)
+
+local __obsidianOk, __obsidianError = xpcall(__ObsidianClientInitialize, function(err)
+    local trace = tostring(err)
+    pcall(function()
+        if debug and debug.traceback then
+            trace = debug.traceback(trace, 2)
+        end
+    end)
+    return trace
+end)
+
+__bootFinished = true
+if __bootDiagnosticGui then
+    pcall(function() __bootDiagnosticGui:Destroy() end)
+end
+
+if not __obsidianOk then
+    _G.BloodHoundsRunning = nil
+    warn("[OBSIDIAN STARTUP ERROR] " .. tostring(__obsidianError))
+
+    -- Visible diagnostic panel: lets the user copy the exact startup error.
+    pcall(function()
+        local Players = game:GetService("Players")
+        local player = Players.LocalPlayer
+        local playerGui = player and player:FindFirstChildOfClass("PlayerGui")
+        if not playerGui then return end
+
+        local old = playerGui:FindFirstChild("ObsidianStartupError")
+        if old then old:Destroy() end
+
+        local gui = Instance.new("ScreenGui")
+        gui.Name = "ObsidianStartupError"
+        gui.ResetOnSpawn = false
+        gui.IgnoreGuiInset = true
+        gui.DisplayOrder = 1000001
+        gui.Parent = playerGui
+
+        local panel = Instance.new("Frame")
+        panel.AnchorPoint = Vector2.new(0.5, 0.5)
+        panel.Position = UDim2.fromScale(0.5, 0.5)
+        panel.Size = UDim2.new(0.88, 0, 0, 230)
+        panel.BackgroundColor3 = Color3.fromRGB(25, 8, 38)
+        panel.BorderSizePixel = 0
+        panel.Parent = gui
+        Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 12)
+
+        local title = Instance.new("TextLabel")
+        title.BackgroundTransparency = 1
+        title.Position = UDim2.new(0, 12, 0, 8)
+        title.Size = UDim2.new(1, -24, 0, 28)
+        title.Font = Enum.Font.GothamBold
+        title.Text = "OBSIDIAN NO PUDO INICIAR"
+        title.TextColor3 = Color3.fromRGB(224, 175, 255)
+        title.TextSize = 15
+        title.Parent = panel
+
+        local body = Instance.new("TextLabel")
+        body.BackgroundTransparency = 1
+        body.Position = UDim2.new(0, 12, 0, 42)
+        body.Size = UDim2.new(1, -24, 1, -88)
+        body.Font = Enum.Font.Code
+        body.Text = tostring(__obsidianError)
+        body.TextColor3 = Color3.fromRGB(255, 235, 255)
+        body.TextSize = 11
+        body.TextWrapped = true
+        body.TextXAlignment = Enum.TextXAlignment.Left
+        body.TextYAlignment = Enum.TextYAlignment.Top
+        body.Parent = panel
+
+        local copy = Instance.new("TextButton")
+        copy.AnchorPoint = Vector2.new(1, 1)
+        copy.Position = UDim2.new(1, -12, 1, -10)
+        copy.Size = UDim2.fromOffset(116, 30)
+        copy.BackgroundColor3 = Color3.fromRGB(120, 48, 175)
+        copy.BorderSizePixel = 0
+        copy.Font = Enum.Font.GothamBold
+        copy.Text = "CERRAR"
+        copy.TextColor3 = Color3.new(1, 1, 1)
+        copy.TextSize = 12
+        copy.Parent = panel
+        Instance.new("UICorner", copy).CornerRadius = UDim.new(0, 8)
+        copy.Activated:Connect(function() gui:Destroy() end)
+    end)
+end
