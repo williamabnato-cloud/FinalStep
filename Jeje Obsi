@@ -2639,7 +2639,8 @@ CONFIG = {
     STEAL_RANGE = 61,
 }
 
-local plots = workspace:WaitForChild("Plots")
+-- No bloquear el arranque si el juego no tiene workspace.Plots.
+-- getPlotsRoot() busca esta carpeta de forma segura cuando AutoSteal la necesita.
 local stealConnection = nil
 
 local Steal = {
